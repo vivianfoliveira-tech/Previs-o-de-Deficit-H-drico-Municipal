@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard - Deficit Hidrico Municipal</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--navy:#1A365D;--blue:#2B6CB0;--teal:#0D9488;--cyan:#06B6D4;--red:#DC2626;--amber:#D97706;--green:#16A34A;--dark:#0F172A;--gray:#64748B;--light:#F8FAFC;--border:#E2E8F0}
+body{font-family:'DM Sans',sans-serif;background:#F1F5F9;color:var(--dark);min-height:100vh}
+
+.header{background:linear-gradient(135deg,var(--navy) 0%,var(--blue) 100%);padding:2rem 2.5rem;color:white}
+.header h1{font-family:'Playfair Display',serif;font-size:2rem;margin-bottom:0.3rem}
+.header p{opacity:0.8;font-size:0.95rem}
+
+.kpi-row{display:grid;grid-template-columns:repeat(5,1fr);gap:1rem;padding:1.5rem 2.5rem;margin-top:-1.5rem}
+.kpi{background:white;border-radius:12px;padding:1.2rem 1.5rem;box-shadow:0 1px 3px rgba(0,0,0,0.08);border-left:4px solid var(--teal);transition:transform 0.2s}
+.kpi:hover{transform:translateY(-2px);box-shadow:0 4px 12px rgba(0,0,0,0.12)}
+.kpi .value{font-size:1.8rem;font-weight:700;color:var(--navy);line-height:1.1}
+.kpi .label{font-size:0.75rem;color:var(--gray);margin-top:0.3rem;text-transform:uppercase;letter-spacing:0.5px}
+.kpi:nth-child(2){border-left-color:var(--red)}
+.kpi:nth-child(3){border-left-color:var(--green)}
+.kpi:nth-child(4){border-left-color:var(--cyan)}
+.kpi:nth-child(5){border-left-color:var(--amber)}
+
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;padding:0 2.5rem 1.5rem}
+.grid-3{grid-template-columns:1fr 1fr 1fr}
+.card{background:white;border-radius:12px;padding:1.5rem;box-shadow:0 1px 3px rgba(0,0,0,0.08)}
+.card h3{font-size:0.9rem;color:var(--gray);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:1rem;padding-bottom:0.5rem;border-bottom:2px solid var(--border)}
+.card canvas{width:100%!important;max-height:280px}
+.full-width{grid-column:1/-1}
+
+.insight-box{background:linear-gradient(135deg,#F0FDF4,#ECFDF5);border:1px solid #BBF7D0;border-radius:12px;padding:1.5rem 2.5rem;margin:0 2.5rem 1.5rem}
+.insight-box h3{color:var(--green);font-size:1rem;margin-bottom:0.5rem}
+.insight-box p{color:var(--dark);font-size:0.9rem;line-height:1.6}
+
+.shap-table{width:100%;border-collapse:collapse;font-size:0.85rem}
+.shap-table th{background:var(--navy);color:white;padding:0.6rem 1rem;text-align:left;font-weight:500}
+.shap-table td{padding:0.5rem 1rem;border-bottom:1px solid var(--border)}
+.shap-table tr:hover{background:#F8FAFC}
+.shap-bar{height:20px;border-radius:4px;display:inline-block;vertical-align:middle}
+
+.footer{background:var(--dark);color:white;padding:1.5rem 2.5rem;text-align:center;font-size:0.8rem;opacity:0.8;margin-top:1rem}
+
+.section-title{padding:0.5rem 2.5rem 0;font-family:'Playfair Display',serif;font-size:1.3rem;color:var(--navy)}
+
+@media(max-width:900px){.kpi-row,.grid,.grid-3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Previsao de Deficit Hidrico Municipal</h1>
+  <p>580 municipios | 2015-2022 | SNIS + INMET | XGBoost AUC 0.999</p>
+</div>
+
+<div class="kpi-row">
+  <div class="kpi"><div class="value">3.936</div><div class="label">Registros Analisados</div></div>
+  <div class="kpi"><div class="value">27,4%</div><div class="label">Municipios em Deficit</div></div>
+  <div class="kpi"><div class="value">99,5%</div><div class="label">Recall do Modelo</div></div>
+  <div class="kpi"><div class="value">0,999</div><div class="label">ROC-AUC XGBoost</div></div>
+  <div class="kpi"><div class="value">24</div><div class="label">Features no Modelo</div></div>
+</div>
+
+<h2 class="section-title">Panorama do Deficit</h2>
+<div class="grid" style="padding-top:1rem">
+  <div class="card"><h3>Distribuicao da Target</h3><canvas id="chartTarget"></canvas></div>
+  <div class="card"><h3>Deficit por Regiao</h3><canvas id="chartRegiao"></canvas></div>
+</div>
+
+<h2 class="section-title">Evolucao Temporal</h2>
+<div class="grid" style="padding-top:1rem">
+  <div class="card"><h3>% Deficit por Ano (Nacional)</h3><canvas id="chartTemporal"></canvas></div>
+  <div class="card"><h3>Evolucao por Regiao</h3><canvas id="chartTemporalRegiao"></canvas></div>
+</div>
+
+<div class="insight-box">
+  <h3>Insight: Problema Cronico</h3>
+  <p>O deficit hidrico oscilou entre 25% e 30% ao longo de 8 anos, sem tendencia de melhora. Norte e Nordeste concentram os maiores indices, chegando a mais de 60% em alguns anos. A estabilidade temporal indica que os mesmos municipios permanecem vulneraveis — um padrao que favorece a modelagem preditiva.</p>
+</div>
+
+<h2 class="section-title">Criterios de Risco</h2>
+<div class="grid" style="padding-top:1rem">
+  <div class="card"><h3>Prevalencia dos Criterios</h3><canvas id="chartCriterios"></canvas></div>
+  <div class="card"><h3>Score de Risco</h3><canvas id="chartScore"></canvas></div>
+</div>
+
+<h2 class="section-title">Performance do Modelo</h2>
+<div class="grid grid-3" style="padding-top:1rem">
+  <div class="card"><h3>Comparativo de Metricas</h3><canvas id="chartMetricas"></canvas></div>
+  <div class="card"><h3>Cross-Validation (10-fold)</h3><canvas id="chartCV"></canvas></div>
+  <div class="card">
+    <h3>Top Features (SHAP)</h3>
+    <table class="shap-table">
+      <tr><th>#</th><th>Feature</th><th>SHAP</th><th>Impacto</th></tr>
+      <tr><td>1</td><td>historico_deficit</td><td>2.24</td><td><span class="shap-bar" style="width:100%;background:var(--red)"></span></td></tr>
+      <tr><td>2</td><td>precipitacao_mm</td><td>1.96</td><td><span class="shap-bar" style="width:87%;background:var(--blue)"></span></td></tr>
+      <tr><td>3</td><td>perda_distribuicao</td><td>1.81</td><td><span class="shap-bar" style="width:81%;background:var(--red)"></span></td></tr>
+      <tr><td>4</td><td>atendimento_agua</td><td>1.71</td><td><span class="shap-bar" style="width:76%;background:var(--blue)"></span></td></tr>
+      <tr><td>5</td><td>consumo_per_capita</td><td>1.26</td><td><span class="shap-bar" style="width:56%;background:var(--blue)"></span></td></tr>
+      <tr><td>6</td><td>estresse_hidrico</td><td>0.51</td><td><span class="shap-bar" style="width:23%;background:var(--red)"></span></td></tr>
+      <tr><td>7</td><td>regiao_enc</td><td>0.45</td><td><span class="shap-bar" style="width:20%;background:var(--red)"></span></td></tr>
+    </table>
+  </div>
+</div>
+
+<div class="insight-box">
+  <h3>Insight: O Modelo em Acao</h3>
+  <p>O XGBoost utiliza tres pilares para decidir: <strong>Historico (40%)</strong> — municipios com deficit anterior tendem a repetir; <strong>Infraestrutura (35%)</strong> — perdas na rede, atendimento e consumo per capita; <strong>Clima (25%)</strong> — precipitacao e dias sem chuva atuam como gatilho. A feature mais importante (historico_deficit_municipio) foi criada durante o Feature Engineering.</p>
+</div>
+
+<div class="footer">
+  Projeto Final | Ciencia de Dados | Previsao de Deficit Hidrico Municipal | 2025
+</div>
+
+<script>
+const navy='#1A365D',blue='#2B6CB0',teal='#0D9488',cyan='#06B6D4',red='#DC2626',amber='#D97706',green='#16A34A';
+Chart.defaults.font.family="'DM Sans',sans-serif";
+Chart.defaults.plugins.legend.labels.usePointStyle=true;
+
+// Target distribution
+new Chart(document.getElementById('chartTarget'),{type:'doughnut',data:{labels:['Sem Deficit (72.6%)','Com Deficit (27.4%)'],datasets:[{data:[72.6,27.4],backgroundColor:[blue,red],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,cutout:'60%',plugins:{legend:{position:'bottom'}}}});
+
+// By region
+new Chart(document.getElementById('chartRegiao'),{type:'bar',data:{labels:['Norte','Nordeste','Centro-Oeste','Sudeste','Sul'],datasets:[{label:'% Deficit',data:[55,42,15,12,10],backgroundColor:[red,red,amber,teal,teal],borderRadius:6}]},options:{responsive:true,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{grid:{display:false},max:70}}}});
+
+// Temporal
+new Chart(document.getElementById('chartTemporal'),{type:'line',data:{labels:['2015','2016','2017','2018','2019','2020','2021','2022'],datasets:[{label:'% Deficit',data:[27.8,25.4,26.8,25.3,26.1,29.8,29.9,27.8],borderColor:red,backgroundColor:'rgba(220,38,38,0.1)',fill:true,tension:0.3,pointRadius:5,pointBackgroundColor:red}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{min:20,max:35}}}});
+
+// Temporal by region
+new Chart(document.getElementById('chartTemporalRegiao'),{type:'line',data:{labels:['2015','2016','2017','2018','2019','2020','2021','2022'],datasets:[{label:'Norte',data:[45,40,63,50,57,55,57,48],borderColor:red,tension:0.3,pointRadius:3},{label:'Nordeste',data:[45,33,44,40,46,51,50,47],borderColor:amber,tension:0.3,pointRadius:3},{label:'Centro-Oeste',data:[20,16,17,10,11,14,24,18],borderColor:cyan,tension:0.3,pointRadius:3},{label:'Sudeste',data:[13,12,14,10,12,17,15,11],borderColor:blue,tension:0.3,pointRadius:3},{label:'Sul',data:[11,16,11,10,10,21,20,18],borderColor:green,tension:0.3,pointRadius:3}]},options:{responsive:true,plugins:{legend:{position:'bottom',labels:{boxWidth:12}}}}});
+
+// Criteria
+new Chart(document.getElementById('chartCriterios'),{type:'bar',data:{labels:['Perdas > 40%','Atendimento < 70%','Seca Regional','Consumo < 100L'],datasets:[{label:'% dos Registros',data:[36.0,29.1,23.9,14.8],backgroundColor:[red,blue,teal,amber],borderRadius:6}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{max:45}}}});
+
+// Score
+new Chart(document.getElementById('chartScore'),{type:'bar',data:{labels:['Score 0','Score 1','Score 2','Score 3','Score 4'],datasets:[{label:'Registros',data:[950,1906,800,255,25],backgroundColor:[teal,blue,amber,red,'#9B1D20'],borderRadius:6}]},options:{responsive:true,plugins:{legend:{display:false}}}});
+
+// Metrics comparison
+new Chart(document.getElementById('chartMetricas'),{type:'bar',data:{labels:['Accuracy','Precision','Recall','F1-Score'],datasets:[{label:'Random Forest',data:[96.2,93.1,93.1,93.1],backgroundColor:'rgba(43,108,176,0.7)',borderRadius:4},{label:'XGBoost',data:[98.5,95.1,99.5,97.3],backgroundColor:'rgba(13,148,136,0.7)',borderRadius:4}]},options:{responsive:true,scales:{y:{min:85,max:100}},plugins:{legend:{position:'bottom',labels:{boxWidth:12}}}}});
+
+// Cross-validation
+new Chart(document.getElementById('chartCV'),{type:'radar',data:{labels:['Accuracy','Precision','Recall','F1-Score','ROC-AUC'],datasets:[{label:'Random Forest',data:[95.4,92.3,90.8,91.5,98.9],borderColor:blue,backgroundColor:'rgba(43,108,176,0.1)',pointBackgroundColor:blue},{label:'XGBoost',data:[98.4,96.7,97.3,97.0,99.8],borderColor:teal,backgroundColor:'rgba(13,148,136,0.1)',pointBackgroundColor:teal}]},options:{responsive:true,scales:{r:{min:85,max:100}},plugins:{legend:{position:'bottom',labels:{boxWidth:12}}}}});
+</script>
+</body>
+</html>
